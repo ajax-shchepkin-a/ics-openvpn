@@ -61,7 +61,7 @@ android {
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
         versionCode = buildNumber
-        versionName = "1.0.2"
+        versionName = "1.0.3"
         ndk {
             abiFilters += abis
         }

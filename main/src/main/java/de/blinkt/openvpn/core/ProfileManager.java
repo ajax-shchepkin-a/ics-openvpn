@@ -268,7 +268,7 @@ public class ProfileManager {
         // if I remove the debug code below :(
         int counter = sharedprefs.getInt("counter", 0);
         editor.putInt("counter", counter + 1);
-        editor.apply();
+        editor.commit();
     }
 
     public synchronized void addProfile(VpnProfile profile) {
@@ -318,13 +318,10 @@ public class ProfileManager {
             loadVpnEntry(context, vpnentry);
         }
 
-        if (!listpref.getBoolean("didrecover", false))
-        {
-            recoverProfiles(context);
-            Editor listprefedit = listpref.edit();
-            listprefedit.putBoolean("didrecover", true);
-            listprefedit.apply();
-        }
+        // The profile files are the source of truth: the list in the preferences is written
+        // asynchronously and another process may still see an older copy of it. Writing the
+        // preferences here would overwrite a list that the other process has just saved.
+        recoverProfiles(context);
     }
 
     private void recoverProfiles(Context context) {

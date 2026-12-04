@@ -6,6 +6,7 @@ package app.awsvpn.client.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.awsvpn.sso.ProfileException
+import de.blinkt.openvpn.core.ProfileManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -79,5 +80,17 @@ class ProfileStoreTest {
         } catch (_: ProfileException) {
         }
         assertEquals(ProfileStore.MAX_PROFILES, ProfileStore.list(ctx).size)
+    }
+
+    @Test
+    fun profileSurvivesAProcessThatSawNoProfileList() {
+        ProfileStore.import(ctx, sample, "Office")
+        // Another process may overwrite the preferences with an older copy that has no list.
+        ctx.getSharedPreferences("VPNList", Context.MODE_PRIVATE).edit().clear().commit()
+        // A new process starts without any loaded profiles.
+        val field = ProfileManager::class.java.getDeclaredField("instance")
+        field.isAccessible = true
+        field.set(null, null)
+        assertEquals(listOf("Office"), ProfileStore.list(ctx).map { it.name })
     }
 }
