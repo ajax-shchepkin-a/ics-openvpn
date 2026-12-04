@@ -41,7 +41,7 @@ class UpdateJob : JobService() {
     private fun check() {
         val settings = UpdateSettings(this)
         if (!UpdateSource.configured || !settings.autoCheck) return
-        val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: return
+        val installed = AppVersion.name(this)
         val result = UpdateCheck.evaluate(UpdateSource.fetch(), installed)
         val manifest = UpdateCheck.shouldNotify(result, settings.lastNotified, settings.autoCheck) ?: return
         if (announce(manifest)) settings.lastNotified = manifest.version

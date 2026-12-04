@@ -106,7 +106,7 @@ class Dialogs(private val activity: Activity, private val v: Views) {
     fun about() {
         val fg = v.palette.fg
         val dim = v.palette.dim
-        val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: ""
+        val version = app.awsvpn.client.update.AppVersion.shown(activity)
         val box = v.column().apply { setPadding(v.dp(24), v.dp(20), v.dp(24), v.dp(8)) }
         val head = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(ImageView(activity).apply {

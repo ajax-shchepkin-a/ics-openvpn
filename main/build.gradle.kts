@@ -18,6 +18,19 @@ val updateManifestUrl: String = (updateProps.getProperty("manifest_url") ?: "").
 val updateIntervalHours: Int = updateProps.getProperty("check_interval_hours")?.trim()?.toIntOrNull()?.takeIf { it >= 1 }
     ?: 12.also { logger.warn("update.properties: check_interval_hours is missing or below 1, using 12") }
 
+// Build number: the number of commits of the repository that holds this one as a submodule (or of this repository).
+val buildNumber: Int = run {
+    fun git(vararg args: String): String = providers.exec {
+        commandLine("git", "-C", rootDir.absolutePath, *args)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+    val top = git("rev-parse", "--show-superproject-working-tree").ifEmpty { rootDir.absolutePath }
+    providers.exec {
+        commandLine("git", "-C", top, "rev-list", "--count", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().toIntOrNull() ?: 1
+}
+
 // Release builds carry the two phone ABIs. The emulator smoke test builds x86_64 with -Pawsvpn.abis=x86_64.
 val abis: List<String> = (project.findProperty("awsvpn.abis") as String? ?: "arm64-v8a,armeabi-v7a").split(',')
 
@@ -47,8 +60,8 @@ android {
         minSdk = 23
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = buildNumber
+        versionName = "1.0.1"
         ndk {
             abiFilters += abis
         }

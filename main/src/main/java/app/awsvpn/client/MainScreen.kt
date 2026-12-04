@@ -35,6 +35,7 @@ import app.awsvpn.client.ui.ThemeMode
 import app.awsvpn.client.ui.ThemeSettings
 import app.awsvpn.client.ui.Views
 import app.awsvpn.client.ui.strictPrivateDns
+import app.awsvpn.client.update.AppVersion
 import app.awsvpn.client.update.UpdateScheduler
 import app.awsvpn.client.update.UpdateSettings
 import app.awsvpn.client.update.UpdateServerException
@@ -300,7 +301,8 @@ class MainScreen : Activity(), VpnStatus.StateListener, HomeActions, ProfilesAct
         val d = dialogs()
         if (!UpdateSource.configured) return d.message(getString(R.string.update_not_configured))
         toast(getString(R.string.update_checking))
-        val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+        val installed = AppVersion.name(this)
+        val shown = AppVersion.shown(this)
         thread(name = "update-check") {
             var failure = R.string.update_failed
             val result = try {
@@ -315,8 +317,8 @@ class MainScreen : Activity(), VpnStatus.StateListener, HomeActions, ProfilesAct
                 when (result) {
                     null -> d.message(getString(failure))
                     UpdateResult.Invalid -> d.message(getString(R.string.update_invalid))
-                    UpdateResult.UpToDate -> d.message(getString(R.string.update_latest, installed))
-                    is UpdateResult.Available -> d.updateAvailable(result.manifest, installed) { url ->
+                    UpdateResult.UpToDate -> d.message(getString(R.string.update_latest, shown))
+                    is UpdateResult.Available -> d.updateAvailable(result.manifest, shown) { url ->
                         try {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         } catch (e: android.content.ActivityNotFoundException) {
