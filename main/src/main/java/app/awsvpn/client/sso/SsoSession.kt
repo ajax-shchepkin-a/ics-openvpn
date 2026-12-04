@@ -30,8 +30,13 @@ object SsoSession : AppHooks.ExternalAuth {
         active = false
     }
 
+    /** True when the user ended the sign-in with Disconnect. */
+    @Volatile
+    private var cancelledByUser = false
+
     override fun cancel(): Boolean {
         val current = flow ?: return false
+        cancelledByUser = true
         current.cancel()
         return true
     }
@@ -45,6 +50,7 @@ object SsoSession : AppHooks.ExternalAuth {
             }
             active = true
         }
+        cancelledByUser = false
         // The port is opened before the browser starts, so the response cannot arrive early.
         val signIn = SsoFlow(SamlListener(), AndroidBrowser(service), VpnStatusLog)
         if (!signIn.begin()) {
@@ -68,6 +74,8 @@ object SsoSession : AppHooks.ExternalAuth {
             }
         } finally {
             flow = null
+            // A sign-in that ran out of time can be started again with one tap.
+            if (!ok && !cancelledByUser) SignInReminder.show(service, profile.uuidString)
             try {
                 service.externalAuthFinished(profile, ok)
             } catch (e: RuntimeException) {

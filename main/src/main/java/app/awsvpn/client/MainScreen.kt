@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import app.awsvpn.client.data.LogFiles
 import app.awsvpn.client.data.ProfileStore
+import app.awsvpn.client.sso.SignInReminder
 import app.awsvpn.client.ui.ActionsSheet
 import app.awsvpn.client.ui.Dialogs
 import app.awsvpn.client.ui.HomeActions
@@ -114,11 +115,20 @@ class MainScreen : Activity(), VpnStatus.StateListener, HomeActions, ProfilesAct
         }
         render()
         DebugHooks.handle(this, intent)
+        reconnectFrom(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         DebugHooks.handle(this, intent)
+        reconnectFrom(intent)
+    }
+
+    /** The reminder after a sign-in that ran out of time starts the connection again. */
+    private fun reconnectFrom(intent: Intent?) {
+        val uuid = intent?.getStringExtra(SignInReminder.EXTRA_RECONNECT) ?: return
+        intent.removeExtra(SignInReminder.EXTRA_RECONNECT)
+        if (ProfileStore.list(this).any { it.uuid == uuid }) connect(uuid)
     }
 
     override fun onResume() {
