@@ -71,7 +71,7 @@ class AndroidBrowser(private val service: OpenVPNService) : BrowserOpener {
 
     private fun notifications() = service.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-    private companion object {
+    companion object {
         const val NOTIFICATION_ID = 7001
     }
 }
