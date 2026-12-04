@@ -37,6 +37,7 @@ import app.awsvpn.client.ui.Views
 import app.awsvpn.client.ui.strictPrivateDns
 import app.awsvpn.client.update.UpdateScheduler
 import app.awsvpn.client.update.UpdateSettings
+import app.awsvpn.client.update.UpdateServerException
 import app.awsvpn.client.update.UpdateSource
 import app.awsvpn.sso.OvpnImporter
 import app.awsvpn.updates.UpdateCheck
@@ -301,14 +302,18 @@ class MainScreen : Activity(), VpnStatus.StateListener, HomeActions, ProfilesAct
         toast(getString(R.string.update_checking))
         val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
         thread(name = "update-check") {
+            var failure = R.string.update_failed
             val result = try {
                 UpdateCheck.evaluate(UpdateSource.fetch(), installed)
+            } catch (e: UpdateServerException) {
+                failure = R.string.update_unavailable
+                null
             } catch (e: java.io.IOException) {
                 null
             }
             runOnUiThread {
                 when (result) {
-                    null -> d.message(getString(R.string.update_failed))
+                    null -> d.message(getString(failure))
                     UpdateResult.Invalid -> d.message(getString(R.string.update_invalid))
                     UpdateResult.UpToDate -> d.message(getString(R.string.update_latest, installed))
                     is UpdateResult.Available -> d.updateAvailable(result.manifest, installed) { url ->
