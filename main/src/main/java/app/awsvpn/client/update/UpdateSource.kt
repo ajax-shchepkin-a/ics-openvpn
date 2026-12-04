@@ -23,7 +23,7 @@ object UpdateSource {
             connection.connectTimeout = 10_000
             connection.readTimeout = 10_000
             connection.useCaches = false
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw UpdateServerException(connection.responseCode)
             val bytes = connection.inputStream.use { it.readNBytes(UpdateManifest.MAX_SIZE + 1) }
             return bytes.toString(Charsets.UTF_8)
         } finally {
@@ -31,3 +31,6 @@ object UpdateSource {
         }
     }
 }
+
+/** The server answered, but not with the version file (for example 404 when nothing is published). */
+class UpdateServerException(val code: Int) : IOException("HTTP $code")
