@@ -239,6 +239,9 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
             });
         } else {
             AppHooks.endExternalAuth();
+            // The exit of the core was not reported while the sign-in was active, so the screen
+            // would keep showing the last state of the sign-in.
+            VpnStatus.updateStateString("NOPROCESS", "Sign-in not completed.", R.string.state_noprocess, ConnectionStatus.LEVEL_NOTCONNECTED);
             mCommandHandler.post(this::endVpnService);
         }
     }
