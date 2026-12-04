@@ -72,7 +72,7 @@
     <string name="update_failed">Could not check for updates. Check your internet connection.</string>
     <string name="update_unavailable">The version information is not available right now. Try again later.</string>
     <string name="update_invalid">The update information is not valid.</string>
-    <string name="update_latest">You have the latest version (%1$s).</string>
+    <string name="update_latest">You have the latest version %1$s.</string>
     <string name="update_available_title">Version %1$s is available</string>
     <string name="update_available_message">You have version %1$s.\n\n%2$s</string>
     <string name="update_notification_title">Version %1$s is available</string>
