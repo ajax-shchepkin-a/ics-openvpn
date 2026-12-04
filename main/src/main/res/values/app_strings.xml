@@ -4,6 +4,8 @@
     <string name="state_sso_wait">Waiting for identity</string>
     <string name="sso_notification_title">Sign in again</string>
     <string name="sso_notification_text">Tap to sign in to the VPN</string>
+    <string name="sso_retry_title">Sign-in required</string>
+    <string name="sso_retry_text">Tap to reconnect</string>
     <string name="sso_no_browser">No browser found for sign-in.</string>
     <string name="sso_browser_blocked">Android did not allow opening the browser. Open the app and try again.</string>
 
