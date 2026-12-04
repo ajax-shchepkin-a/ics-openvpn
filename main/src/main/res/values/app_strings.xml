@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the app screens, the sign-in and the notifications. -->
+<resources>
+    <string name="state_sso_wait">Waiting for identity</string>
+    <string name="sso_notification_title">Sign in again</string>
+    <string name="sso_notification_text">Tap to sign in to the VPN</string>
+    <string name="sso_no_browser">No browser found for sign-in.</string>
+    <string name="sso_browser_blocked">Android did not allow opening the browser. Open the app and try again.</string>
+
+    <string name="home_status_label">"Status: "</string>
+    <string name="home_connected">Connected</string>
+    <string name="home_connecting">Connecting...</string>
+    <string name="home_waiting">Waiting for identity</string>
+    <string name="home_signin_failed">Sign-in failed</string>
+    <string name="home_not_connected">Not connected</string>
+    <string name="home_no_profile">No profile imported</string>
+    <string name="home_no_profile_hint">Add your .ovpn file to start</string>
+    <string name="home_import">Import</string>
+    <string name="home_connect">Connect</string>
+    <string name="home_disconnect">Disconnect</string>
+    <string name="home_other_actions">Other actions</string>
+    <string name="home_private_dns_help">Private DNS is on with its own server name. Internal sites will not open. Turn it off: Settings &gt; Connections &gt; More connection settings &gt; Private DNS, then choose Off or Automatic.</string>
+
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_count">%1$d of %2$d</string>
+    <string name="profiles_add">Add</string>
+    <string name="profiles_rename">Rename</string>
+    <string name="profiles_delete">Delete</string>
+    <string name="profiles_column">Profile name</string>
+    <string name="profiles_empty">No profiles yet. Tap Add and choose an .ovpn file.</string>
+    <string name="profiles_hint">Select a profile to rename or delete it. A new profile is named after its file.</string>
+    <string name="profiles_limit">Limit reached. Delete a profile to add another.</string>
+    <string name="profiles_imported">Profile imported.</string>
+    <string name="profiles_deleted">Profile deleted.</string>
+    <string name="profiles_too_large">The profile file is too large.</string>
+    <string name="profiles_max">You can keep up to %1$d profiles. Delete one first.</string>
+    <string name="profiles_name_taken">A profile with this name already exists.</string>
+    <string name="profiles_no_name_check">The profile has no verify-x509-name line, so the server cannot be checked.</string>
+    <string name="profiles_unreadable">Could not read the profile.</string>
+    <string name="profiles_error">The profile has an error: %1$s</string>
+    <string name="profiles_import_first">Import a profile first.</string>
+
+    <string name="sheet_profiles">Profiles</string>
+    <string name="sheet_share_logs">Share logs</string>
+    <string name="sheet_theme">Theme</string>
+    <string name="sheet_updates">Check for updates</string>
+    <string name="sheet_updates_hint">Tap to check now</string>
+    <string name="sheet_auto_updates">Auto-check updates</string>
+    <string name="sheet_auto_updates_hint">Check automatically in background</string>
+    <string name="sheet_about">About</string>
+
+    <string name="theme_auto">Auto</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_auto_long">Auto (like the phone)</string>
+
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_share">Share</string>
+    <string name="dialog_rename_title">Rename profile</string>
+    <string name="dialog_name_title">Profile name</string>
+    <string name="dialog_enter_name">Enter a name.</string>
+    <string name="dialog_delete_title">Delete \"%1$s\"?</string>
+    <string name="dialog_delete_message">You can import it again from the .ovpn file.</string>
+    <string name="about_name">AWS VPN Client</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_description">Connects to AWS Client VPN with single sign-on. Only the routes of the company network go through the VPN.</string>
+    <string name="about_license">Based on ics-openvpn and OpenVPN, released under the GNU General Public License v2.</string>
+
+    <string name="update_checking">Checking for updates...</string>
+    <string name="update_not_configured">The update address is not set up yet.</string>
+    <string name="update_failed">Could not check for updates. Check your internet connection.</string>
+    <string name="update_invalid">The update information is not valid.</string>
+    <string name="update_latest">You have the latest version (%1$s).</string>
+    <string name="update_available_title">Version %1$s is available</string>
+    <string name="update_available_message">You have version %1$s.\n\n%2$s</string>
+    <string name="update_notification_title">Version %1$s is available</string>
+    <string name="update_notification_text">Tap to open the download page</string>
+    <string name="update_download">Download</string>
+    <string name="logs_share_title">Share log</string>
+    <string name="logs_save_failed">Could not save the log.</string>
+    <string name="vpn_permission_needed">VPN permission is needed.</string>
+    <string name="error_generic">Error</string>
+</resources>

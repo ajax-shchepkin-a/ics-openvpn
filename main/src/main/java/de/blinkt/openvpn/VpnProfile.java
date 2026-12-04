@@ -224,14 +224,6 @@ public class VpnProfile implements Serializable, Cloneable {
             return '"' + escapedString + '"';
     }
 
-    public static boolean doUseOpenVPN3(Context c) {
-        SharedPreferences prefs = Preferences.getDefaultSharedPreferences(c);
-        boolean useOpenVPN3 = prefs.getBoolean("ovpn3", false);
-        if (!BuildConfig.openvpn3)
-            useOpenVPN3 = false;
-        return useOpenVPN3;
-    }
-
     //! Put inline data inline and other data as normal escaped filename
     public static String insertFileData(String cfgentry, String filedata) {
         if (filedata == null) {
@@ -1020,28 +1012,8 @@ public class VpnProfile implements Serializable, Cloneable {
 
     }
 
-    public int checkProfile(Context c) {
-        return checkProfile(c, doUseOpenVPN3(c));
-    }
-
-    private boolean proxySettingsIdentical()
-    {
-        if (mConnections.length <= 1)
-        {
-            return true;
-        }
-
-        String proxy = mConnections[0].getHttpProxySettings(true);
-        for (Connection conn: mConnections)
-        {
-            if (!proxy.equals(conn.getHttpProxySettings(true)))
-                return false;
-        }
-        return true;
-    }
-
     //! Return an error if something is wrong
-    public int checkProfile(Context context, boolean useOpenVPN3) {
+    public int checkProfile(Context context) {
         if (mAuthenticationType == TYPE_KEYSTORE || mAuthenticationType == TYPE_USERPASS_KEYSTORE || mAuthenticationType == TYPE_EXTERNAL_APP) {
             if (mAlias == null)
                 return R.string.no_keystore_cert_selected;
@@ -1082,18 +1054,6 @@ public class VpnProfile implements Serializable, Cloneable {
         if (noRemoteEnabled)
             return R.string.remote_no_server_selected;
 
-        if (useOpenVPN3) {
-            if (mAuthenticationType == TYPE_STATICKEYS) {
-                return R.string.openvpn3_nostatickeys;
-            }
-            if (mAuthenticationType == TYPE_PKCS12 || mAuthenticationType == TYPE_USERPASS_PKCS12) {
-                return R.string.openvpn3_pkcs12;
-            }
-            for (Connection conn : mConnections) {
-                if (conn.mProxyType == Connection.ProxyType.ORBOT || conn.mProxyType == Connection.ProxyType.SOCKS5)
-                    return R.string.openvpn3_socksproxy;
-            }
-        }
         for (Connection c : mConnections) {
             if (c.mProxyType == Connection.ProxyType.ORBOT) {
                 if (usesExtraProxyOptions())
@@ -1116,11 +1076,6 @@ public class VpnProfile implements Serializable, Cloneable {
                         || (mCompatMode > 0 && mCompatMode < 20500)
                         && cipher.equals("BF-CBC"))) {
             return R.string.bf_cbc_requires_legacy;
-        }
-
-        if (!proxySettingsIdentical() && useOpenVPN3)
-        {
-            return R.string.openvpn3_different_proxy;
         }
 
         if (mAuthRetry == AUTH_RETRY_INTERACT)

@@ -318,8 +318,8 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
                     processAccMessage(argument);
                     break;
                 default:
-                    VpnStatus.logWarning("MGMT: Got unrecognized command (" + cmd +"):" + command);
-                    Log.i(TAG, "Got unrecognized command" + command);
+                    VpnStatus.logWarning("MGMT: Got unrecognized command (" + cmd +"):" + AppHooks.filterText(command));
+                    Log.i(TAG, "Got unrecognized command" + AppHooks.filterText(command));
                     break;
             }
         } else if (command.startsWith("SUCCESS:")) {
@@ -330,8 +330,8 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
             if (fdtoprotect != null)
                 protectFileDescriptor(fdtoprotect);
         } else {
-            Log.i(TAG, "Got unrecognized line from management" + command);
-            VpnStatus.logWarning("MGMT: Got unrecognized line from management:" + command);
+            Log.i(TAG, "Got unrecognized line from management" + AppHooks.filterText(command));
+            VpnStatus.logWarning("MGMT: Got unrecognized line from management:" + AppHooks.filterText(command));
         }
     }
 
@@ -372,7 +372,7 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
                  */
         // 2 log message
 
-        Log.d("OpenVPN", argument);
+        if (de.blinkt.openvpn.BuildConfig.DEBUG) Log.d("OpenVPN", AppHooks.filterText(argument));
 
         VpnStatus.LogLevel level = switch (args[1]) {
             case "I" -> VpnStatus.LogLevel.INFO;
@@ -578,7 +578,7 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
             */
 
                 if (routeparts.length == 5) {
-                    //if (BuildConfig.DEBUG)
+                    //if (de.blinkt.openvpn.BuildConfig.DEBUG)
                     //                assertEquals("dev", routeparts[3]);
                     mOpenVPNService.addRoute(routeparts[0], routeparts[1], routeparts[2], routeparts[4]);
                 } else if (routeparts.length >= 3) {
@@ -741,7 +741,13 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
     }
 
     private void processPWFailed(String needed, String args) {
-        VpnStatus.updateStateString("AUTH_FAILED", needed + args, R.string.state_auth_failed, ConnectionStatus.LEVEL_AUTH_FAILED);
+        // A server that answers with a challenge can be handled by the host app's sign-in.
+        if ("Auth".equals(needed) && mOpenVPNService.beginExternalAuth(args)) {
+            VpnStatus.updateStateString("SSO_WAIT", "", R.string.state_sso_wait, ConnectionStatus.LEVEL_WAITING_FOR_USER_INPUT);
+            return;
+        }
+        // Never show the raw text: it can hold a session id and a sign-in address.
+        VpnStatus.updateStateString("AUTH_FAILED", needed + AppHooks.filterText(args), R.string.state_auth_failed, ConnectionStatus.LEVEL_AUTH_FAILED);
     }
 
     @Override
@@ -751,7 +757,9 @@ public class OpenVpnManagementThread implements Runnable, OpenVPNManagement {
         else if (samenetwork)
             managementCommand("network-change samenetwork\n");
         else
-            managementCommand("network-change\n");
+            /* AWS Client VPN does not accept the old session from a new network address. Without a
+             * restart the tunnel stays dead until ping-restart (about a minute), so reconnect now. */
+            managementCommand("signal SIGUSR1\n");
     }
 
     @Override

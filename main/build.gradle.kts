@@ -1,6 +1,4 @@
-import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.tasks.OutputDirectory
-import org.gradle.api.tasks.TaskProvider
+import java.util.Properties
 
 /*
  * Copyright (c) 2012-2016 Arne Schwabe
@@ -10,6 +8,18 @@ import org.gradle.api.tasks.TaskProvider
 plugins {
     alias(libs.plugins.android.application)
 }
+
+// Address and period of the update check, from android/update.properties.
+val updateProps = Properties().apply {
+    val f = file("../../update.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val updateManifestUrl: String = (updateProps.getProperty("manifest_url") ?: "").trim()
+val updateIntervalHours: Int = updateProps.getProperty("check_interval_hours")?.trim()?.toIntOrNull()?.takeIf { it >= 1 }
+    ?: 12.also { logger.warn("update.properties: check_interval_hours is missing or below 1, using 12") }
+
+// Release builds carry the two phone ABIs. The emulator smoke test builds x86_64 with -Pawsvpn.abis=x86_64.
+val abis: List<String> = (project.findProperty("awsvpn.abis") as String? ?: "arm64-v8a,armeabi-v7a").split(',')
 
 fun obtainTestBuildType(): String {
     var result = "debug";
@@ -33,11 +43,17 @@ android {
     ndkVersion = "30.0.14904198"
 
     defaultConfig {
+        applicationId = "app.awsvpn.client"
         minSdk = 23
         targetSdk = 37
         //targetSdkPreview = "UpsideDownCake"
-        versionCode = 225
-        versionName = "0.7.69"
+        versionCode = 1
+        versionName = "1.0.0"
+        ndk {
+            abiFilters += abis
+        }
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"${updateManifestUrl.replace("\"", "")}\"")
+        buildConfigField("int", "UPDATE_INTERVAL_HOURS", "$updateIntervalHours")
         externalNativeBuild {
             cmake {
                 //arguments+= "-DCMAKE_VERBOSE_MAKEFILE=1"
@@ -46,7 +62,8 @@ android {
     }
 
     androidResources {
-        generateLocaleConfig = true
+        // The app has English texts only.
+        localeFilters += listOf("en")
     }
 
     externalNativeBuild {
@@ -60,18 +77,11 @@ android {
             assets.directories.add("build/ovpnassets")
         }
 
-        create("ui") {}
-
-        create("skeleton") {}
-
-        getByName("debug") {}
-
-        getByName("release") {}
     }
 
     signingConfigs {
         create("release") {
-            // ~/.gradle/gradle.properties
+            // Values come from Gradle properties (for example a file passed by tools/build-release.sh).
             val keystoreFile: String? = project.findProperty("keystoreFile")?.toString()
             storeFile = keystoreFile?.let { file(it) }
             storePassword = project.findProperty("keystorePassword")?.toString()
@@ -80,21 +90,6 @@ android {
             enableV1Signing = true
             enableV2Signing = true
         }
-
-        create("releaseOvpn2") {
-            // ~/.gradle/gradle.properties
-            val keystoreO2File: String? = project.findProperty("keystoreO2File")?.toString()
-            storeFile = keystoreO2File?.let { file(it) }
-            val keystoreO2Password: String? = project.findProperty("keystoreO2Password")?.toString()
-            storePassword = keystoreO2Password
-            val keystoreO2AliasPassword: String? = project.findProperty("keystoreO2AliasPassword")?.toString()
-            keyPassword = keystoreO2AliasPassword
-            val keystoreO2Alias: String? = project.findProperty("keystoreO2Alias")?.toString()
-            keyAlias = keystoreO2Alias
-            enableV1Signing = true
-            enableV2Signing = true
-        }
-
     }
 
     lint {
@@ -111,42 +106,23 @@ android {
     }
 
 
-    flavorDimensions += listOf("implementation", "ovpnimpl")
-
-    productFlavors {
-        create("ui") {
-            dimension = "implementation"
-        }
-
-        create("skeleton") {
-            dimension = "implementation"
-        }
-
-        create("ovpn23") {
-            dimension = "ovpnimpl"
-            buildConfigField("boolean", "openvpn3", "true")
-        }
-
-        create("ovpn2") {
-            dimension = "ovpnimpl"
-            versionNameSuffix = "-o2"
-            buildConfigField("boolean", "openvpn3", "false")
-        }
-    }
-
     buildTypes {
         getByName("release") {
-            if (project.hasProperty("icsopenvpnDebugSign")) {
-                logger.warn("property icsopenvpnDebugSign set, using debug signing for release")
-                signingConfig = android.signingConfigs.getByName("debug")
+            if (project.hasProperty("keystoreFile")) {
+                signingConfig = signingConfigs.getByName("release")
             } else {
-                productFlavors["ovpn23"].signingConfig = signingConfigs.getByName("release")
-                productFlavors["ovpn2"].signingConfig = signingConfigs.getByName("releaseOvpn2")
+                logger.warn("keystoreFile is not set: the release build is signed with the debug key")
+                signingConfig = signingConfigs.getByName("debug")
             }
 
             optimization {
-                enable = false
+                enable = true
+                keepRules {
+                    files.add(getDefaultProguardFile("proguard-android-optimize.txt"))
+                    files.add(file("proguard-rules.pro"))
+                }
             }
+            isShrinkResources = true
         }
         getByName("debug")
         {
@@ -156,6 +132,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     testBuildType = obtainTestBuildType()
 
     compileOptions {
@@ -163,129 +143,21 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
     }
 
-    /* Disable due to https://issuetracker.google.com/issues/402800800 */
-    splits {
-        abi {
-            isEnable = false
-            reset()
-            include("x86", "x86_64", "armeabi-v7a", "arm64-v8a")
-            isUniversalApk = true
-        }
-    }
-
     packaging {
         jniLibs {
             useLegacyPackaging = true
         }
     }
-
-    bundle {
-        codeTransparency {
-            signing {
-                val keystoreTPFile: String? = project.findProperty("keystoreTPFile")?.toString()
-                storeFile = keystoreTPFile?.let { file(it) }
-                val keystoreTPPassword: String? = project.findProperty("keystoreTPPassword")?.toString()
-                storePassword = keystoreTPPassword
-                val keystoreTPAliasPassword: String? = project.findProperty("keystoreTPAliasPassword")?.toString()
-                keyPassword = keystoreTPAliasPassword
-                val keystoreTPAlias: String?= project.findProperty("keystoreTPAlias")?.toString()
-                keyAlias = keystoreTPAlias
-
-                if (keystoreTPFile?.isEmpty()
-                        ?: true
-                ) println("keystoreTPFile not set, disabling transparency signing")
-                if (keystoreTPPassword?.isEmpty()
-                        ?: true
-                ) println("keystoreTPPassword not set, disabling transparency signing")
-                if (keystoreTPAliasPassword?.isEmpty()
-                        ?: true
-                ) println("keystoreTPAliasPassword not set, disabling transparency signing")
-                if (keystoreTPAlias?.isEmpty()
-                        ?: true
-                ) println("keyAlias not set, disabling transparency signing")
-
-            }
-        }
-    }
-}
-
-var swigcmd = "swig"
-// Workaround for macOS(arm64) and macOS(intel) since it otherwise does not find swig and
-// I cannot get the Exec task to respect the PATH environment :(
-if (file("/opt/homebrew/bin/swig").exists()) swigcmd = "/opt/homebrew/bin/swig"
-else if (file("/usr/local/bin/swig").exists()) swigcmd = "/usr/local/bin/swig"
-
-
-abstract class GenerateSwigTask : Exec() {
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-}
-
-fun registerGenSwigTask(variantName: String, variantDirName: String): TaskProvider<GenerateSwigTask> {
-    val baseDir = layout.buildDirectory.dir("generated/source/ovpn3swig/${variantDirName}")
-
-    val genTask = tasks.register<GenerateSwigTask>("generateOpenVPN3Swig${variantName}") {
-        val genDir = baseDir.get().asFile.resolve("net/openvpn/ovpn3")
-        outputDir.set(baseDir)
-
-        doFirst {
-            mkdir(genDir)
-        }
-        commandLine(
-            listOf(
-                swigcmd,
-                "-outdir",
-                genDir.absolutePath,
-                "-outcurrentdir",
-                "-c++",
-                "-java",
-                "-package",
-                "net.openvpn.ovpn3",
-                "-Isrc/main/cpp/openvpn3/client",
-                "-Isrc/main/cpp/openvpn3/",
-                "-DOPENVPN_PLATFORM_ANDROID",
-                "-o",
-                "${genDir}/ovpncli_wrap.cxx",
-                "-oh",
-                "${genDir}/ovpncli_wrap.h",
-                "src/main/cpp/openvpn3/client/ovpncli.i"
-            )
-        )
-        inputs.files("src/main/cpp/openvpn3/client/ovpncli.i")
-
-    }
-    return genTask
-}
-
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        val execTask = registerGenSwigTask(variant.name, variant.name.replace("-", "/"))
-        variant.sources.java?.addGeneratedSourceDirectory(execTask, GenerateSwigTask::outputDir)
-    }
 }
 
 dependencies {
-    // https://maven.google.com/web/index.html
+    implementation(project(":aws-sso"))
+    implementation(project(":updates"))
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.core.ktx)
-
-    uiImplementation(libs.android.view.material)
-    uiImplementation(libs.androidx.activity)
-    uiImplementation(libs.androidx.activity.ktx)
-    uiImplementation(libs.androidx.appcompat)
-    uiImplementation(libs.androidx.cardview)
-    uiImplementation(libs.androidx.viewpager2)
-    uiImplementation(libs.androidx.constraintlayout)
-    uiImplementation(libs.androidx.core.ktx)
-    uiImplementation(libs.androidx.fragment.ktx)
-    uiImplementation(libs.androidx.lifecycle.runtime.ktx)
-    uiImplementation(libs.androidx.lifecycle.viewmodel.ktx)
-    uiImplementation(libs.androidx.preference.ktx)
-    uiImplementation(libs.androidx.recyclerview)
-    uiImplementation(libs.androidx.security.crypto)
-    uiImplementation(libs.kotlin)
-    uiImplementation(libs.mpandroidchart)
-    uiImplementation(libs.square.okhttp)
+    // Encrypts the saved profiles.
+    implementation(libs.androidx.security.crypto)
+    implementation(libs.kotlin)
 
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)
@@ -295,5 +167,7 @@ dependencies {
     testImplementation(libs.json)
 }
 
-fun DependencyHandler.uiImplementation(dependencyNotation: Any): Dependency? =
-    add("uiImplementation", dependencyNotation)
+// Upstream code uses deprecated APIs; keep the build output free of those notes.
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.add("-XDsuppressNotes")
+}

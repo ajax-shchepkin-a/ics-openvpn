@@ -1,0 +1,10 @@
+# Server messages the parser must accept. One per line: <expected result> <TAB> <message>
+# ok: a challenge with a state and an https address. none: no usable challenge.
+ok	AUTH_FAILED,CRV1:R:s3cr3tstate:b'Ti9B':https://idp.example.com/sso/start?token=abc&x=1
+ok	AUTH_FAILED,CRV1:R,E:s3cr3tstate:b'Ti9B':https://idp.example.com/sso/start
+ok	Verification Failed: 'Auth' ['CRV1:R:s3cr3tstate:dXNlcg==:https://idp.example.com/sso']
+none	AUTH_FAILED
+none	AUTH_FAILED,CRV1:E:s3cr3tstate:b'Ti9B':https://idp.example.com/sso
+none	AUTH_FAILED,CRV1:R::b'Ti9B':https://idp.example.com/sso
+none	AUTH_FAILED,CRV1:R:s3cr3tstate:b'Ti9B':http://idp.example.com/sso
+none	AUTH_FAILED,CRV1:R:s3cr3tstate:b'Ti9B':https://

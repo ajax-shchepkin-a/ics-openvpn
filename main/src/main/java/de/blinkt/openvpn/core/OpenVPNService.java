@@ -62,11 +62,9 @@ import java.util.Locale;
 import java.util.Vector;
 import java.util.concurrent.ExecutionException;
 
-import de.blinkt.openvpn.LaunchVPN;
 import de.blinkt.openvpn.R;
 import de.blinkt.openvpn.VpnProfile;
 import de.blinkt.openvpn.activities.DisconnectVPN;
-import de.blinkt.openvpn.api.ExternalAppDatabase;
 import de.blinkt.openvpn.core.VpnStatus.ByteCountListener;
 import de.blinkt.openvpn.core.VpnStatus.StateListener;
 
@@ -138,17 +136,6 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         }
 
         @Override
-        public void addAllowedExternalApp(String packagename) throws RemoteException {
-            OpenVPNService.this.addAllowedExternalApp(packagename);
-        }
-
-        @Override
-        public boolean isAllowedExternalApp(String packagename) throws RemoteException {
-            return OpenVPNService.this.isAllowedExternalApp(packagename);
-
-        }
-
-        @Override
         public void challengeResponse(String response) throws RemoteException {
             OpenVPNService.this.challengeResponse(response);
         }
@@ -204,20 +191,6 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
 
 
     @Override
-    public void addAllowedExternalApp(String packagename) throws RemoteException {
-        ExternalAppDatabase extapps = new ExternalAppDatabase(OpenVPNService.this);
-        if(extapps.checkAllowingModifyingRemoteControl(this)) {
-            extapps.addApp(packagename);
-        }
-    }
-
-    @Override
-    public boolean isAllowedExternalApp(String packagename) throws RemoteException {
-        ExternalAppDatabase extapps = new ExternalAppDatabase(OpenVPNService.this);
-        return extapps.checkRemoteActionPermission(this, packagename);
-    }
-
-    @Override
     public void challengeResponse(String response) throws RemoteException {
         if (mManagement != null) {
             String b64response = Base64.encodeToString(response.getBytes(Charset.forName("UTF-8")), Base64.NO_WRAP);
@@ -242,6 +215,32 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         mCommandHandler.post(() -> management.stopVPN(false));
 
         endVpnService();
+    }
+
+    /**
+     * Called by the management thread when the server refuses the login. Returns true when the
+     * host app's sign-in took over (see AppHooks) and the service must stay alive.
+     */
+    boolean beginExternalAuth(String serverMessage) {
+        VpnProfile profile = mProfile;
+        return profile != null && AppHooks.beginExternalAuth(this, profile, serverMessage);
+    }
+
+    /**
+     * Called by the host app when its sign-in has ended. On success the connection is started
+     * again with the new credentials, otherwise the service stops.
+     */
+    public void externalAuthFinished(VpnProfile profile, boolean success) {
+        if (success) {
+            Intent intent = profile.getStartServiceIntent(this, "external-auth", true);
+            mCommandHandler.post(() -> {
+                startOpenVPN(intent, 0);
+                AppHooks.endExternalAuth();
+            });
+        } else {
+            AppHooks.endExternalAuth();
+            mCommandHandler.post(this::endVpnService);
+        }
     }
 
     // Similar to revoke but do not try to stop process
@@ -276,13 +275,29 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         mDeviceStateReceiver = null;
         ProfileManager.setConnectedVpnProfileDisconnected(this);
         mOpenVPNThread = null;
-        if (!mStarting) {
-            stopForeground(!mNotificationAlwaysVisible);
+        if (!mStarting && !AppHooks.externalAuthActive()) {
+            /* The core exits right after it reports a sign-in request, a moment before the
+             * management thread starts the sign-in. Wait a little and check again, so the service
+             * is not stopped in that gap. */
+            mCommandHandler.postDelayed(this::stopServiceIfIdle, STOP_DELAY_MS);
+        }
+    }
 
-            if (!mNotificationAlwaysVisible) {
-                stopSelf();
-                VpnStatus.removeStateListener(this);
-            }
+    private static final long STOP_DELAY_MS = 1500;
+
+    private void stopServiceIfIdle() {
+        boolean processRunning;
+        synchronized (mProcessLock) {
+            processRunning = mProcessThread != null;
+        }
+        if (mStarting || processRunning || AppHooks.externalAuthActive()) {
+            return;
+        }
+        stopForeground(!mNotificationAlwaysVisible);
+
+        if (!mNotificationAlwaysVisible) {
+            stopSelf();
+            VpnStatus.removeStateListener(this);
         }
     }
 
@@ -383,21 +398,21 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
     private int getIconByConnectionStatus(ConnectionStatus level) {
         switch (level) {
             case LEVEL_CONNECTED:
-                return R.drawable.ic_stat_vpn;
+                return R.drawable.ic_stat_aws;
             case LEVEL_AUTH_FAILED:
             case LEVEL_NONETWORK:
             case LEVEL_NOTCONNECTED:
-                return R.drawable.ic_stat_vpn_offline;
+                return R.drawable.ic_stat_aws_off;
             case LEVEL_CONNECTING_NO_SERVER_REPLY_YET:
             case LEVEL_WAITING_FOR_USER_INPUT:
-                return R.drawable.ic_stat_vpn_outline;
+                return R.drawable.ic_stat_aws;
             case LEVEL_CONNECTING_SERVER_REPLIED:
-                return R.drawable.ic_stat_vpn_empty_halo;
+                return R.drawable.ic_stat_aws;
             case LEVEL_VPNPAUSED:
                 return android.R.drawable.ic_media_pause;
             case UNKNOWN_LEVEL:
             default:
-                return R.drawable.ic_stat_vpn;
+                return R.drawable.ic_stat_aws;
 
         }
     }
@@ -428,11 +443,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         PendingIntent disconnectPendingIntent = PendingIntent.getActivity(this, 0, disconnectVPN, PendingIntent.FLAG_IMMUTABLE);
 
         nbuilder.addAction(R.drawable.ic_menu_close_clear_cancel,
-                getString(GlobalPreferences.getForceConnected() ? R.string.reconnect : R.string.cancel_connection), disconnectPendingIntent);
-
-        /* do not allow to pause the VPN is force connection is enabled */
-        if (GlobalPreferences.getForceConnected())
-            return;
+                getString(R.string.cancel_connection), disconnectPendingIntent);
 
         Intent pauseVPN = new Intent(this, OpenVPNService.class);
         if (mDeviceStateReceiver == null || !mDeviceStateReceiver.isUserPaused()) {
@@ -449,22 +460,14 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         }
     }
 
-    PendingIntent getUserInputIntent(String needed) {
-        Intent intent = new Intent(getApplicationContext(), LaunchVPN.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-        intent.putExtra("need", needed);
-        Bundle b = new Bundle();
-        b.putString("need", needed);
-        PendingIntent pIntent = PendingIntent.getActivity(this, 12, intent, PendingIntent.FLAG_IMMUTABLE);
-        return pIntent;
-    }
-
     PendingIntent getGraphPendingIntent() {
         // Let the configure Button show the Log
 
 
-        Intent intent = new Intent();
-        intent.setComponent(new ComponentName(this, getPackageName() + ".activities.MainActivity"));
+        Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (intent == null) {
+            intent = new Intent();
+        }
 
         intent.putExtra("PAGE", "graph");
         intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
@@ -508,6 +511,9 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
 
     @Override
     public boolean stopVPN(boolean replaceConnection) throws RemoteException {
+        // The user pressed Disconnect while waiting for the sign-in.
+        if (AppHooks.cancelExternalAuth())
+            return true;
         if (getManagement() != null)
             return getManagement().stopVPN(replaceConnection);
         else
@@ -632,12 +638,10 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         int icon = android.R.drawable.ic_dialog_info;
         nbuilder.setSmallIcon(icon);
 
-        Intent launchVPNIntent = new Intent(this, LaunchVPN.class);
-        launchVPNIntent.putExtra(LaunchVPN.EXTRA_KEY, startprofile.getUUIDString());
-        launchVPNIntent.putExtra(EXTRA_START_REASON, "OpenService lacks permission");
-        launchVPNIntent.putExtra(de.blinkt.openvpn.LaunchVPN.EXTRA_HIDELOG, true);
+        // The user starts the connection again from the app screen, which asks for the VPN permission.
+        Intent launchVPNIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (launchVPNIntent == null) launchVPNIntent = new Intent();
         launchVPNIntent.addFlags(FLAG_ACTIVITY_NEW_TASK);
-        launchVPNIntent.setAction(Intent.ACTION_MAIN);
 
 
         showNotification(getString(R.string.permission_requested),
@@ -699,10 +703,8 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         mStarting = false;
 
         // Start a new session by creating a new thread.
-        boolean useOpenVPN3 = VpnProfile.doUseOpenVPN3(this);
-
         // Open the Management Interface
-        if (!useOpenVPN3) {
+        {
             // start a Thread that handles incoming messages of the management socket
             OpenVpnManagementThread ovpnManagementThread = new OpenVpnManagementThread(mProfile, this);
             if (ovpnManagementThread.openManagementInterface(this)) {
@@ -716,28 +718,19 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
             }
         }
 
-        Runnable processThread;
-        if (useOpenVPN3) {
-            OpenVPNManagement mOpenVPN3 = instantiateOpenVPN3Core();
-            processThread = (Runnable) mOpenVPN3;
-            mManagement = mOpenVPN3;
-        } else {
-            processThread = new OpenVPNThread(this, argv, nativeLibraryDirectory, tmpDir);
-        }
+        Runnable processThread = new OpenVPNThread(this, argv, nativeLibraryDirectory, tmpDir);
 
         synchronized (mProcessLock) {
             mProcessThread = new Thread(processThread, "OpenVPNProcessThread");
             mProcessThread.start();
         }
 
-        if (!useOpenVPN3) {
-            try {
-                mProfile.writeConfigFileOutput(this, ((OpenVPNThread) processThread).getOpenVPNStdin());
-            } catch (IOException | ExecutionException | InterruptedException e) {
-                VpnStatus.logException("Error generating config file", e);
-                endVpnService();
-                return;
-            }
+        try {
+            mProfile.writeConfigFileOutput(this, ((OpenVPNThread) processThread).getOpenVPNStdin());
+        } catch (IOException | ExecutionException | InterruptedException e) {
+            VpnStatus.logException("Error generating config file", e);
+            endVpnService();
+            return;
         }
 
         final DeviceStateReceiver oldDeviceStateReceiver = mDeviceStateReceiver;
@@ -782,17 +775,6 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
                 }
             }
         }
-    }
-
-    private OpenVPNManagement instantiateOpenVPN3Core() {
-        try {
-            Class<?> cl = Class.forName("de.blinkt.openvpn.core.OpenVPNThreadv3");
-            return (OpenVPNManagement) cl.getConstructor(OpenVPNService.class, VpnProfile.class).newInstance(this, mProfile);
-        } catch (IllegalArgumentException | InstantiationException | InvocationTargetException |
-                NoSuchMethodException | ClassNotFoundException | IllegalAccessException e) {
-            e.printStackTrace();
-        }
-        return null;
     }
 
 
@@ -884,9 +866,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         }
 
         if (tc.mLocalIP != null) {
-            // OpenVPN3 manages excluded local networks by callback
-            if (!VpnProfile.doUseOpenVPN3(this))
-                addLocalNetworksToRoutes(tc);
+            addLocalNetworksToRoutes(tc);
             try {
                 builder.addAddress(tc.mLocalIP.mIp, tc.mLocalIP.len);
             } catch (IllegalArgumentException iae) {
@@ -1038,10 +1018,24 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
 
     }
 
+    /**
+     * This app only does split tunneling: it never sends all traffic into the tunnel. A route
+     * shorter than /8 (0.0.0.0/0, the two halves 0.0.0.0/1 and 128.0.0.0/1, ::/0) would do that,
+     * so it is ignored even when the server pushes it.
+     */
+    private boolean isTooBroadRoute(IpAddress route) {
+        if (route.networkMask < 8) {
+            VpnStatus.logWarning("Ignoring a route for all traffic (" + route + "): only split tunneling is supported.");
+            return true;
+        }
+        return false;
+    }
+
     private void installRoutesExcluded(Builder builder, NetworkSpace routes)
     {
         for(IpAddress ipIncl: routes.getNetworks(true))
         {
+            if (isTooBroadRoute(ipIncl)) continue;
             try {
                 builder.addRoute(ipIncl.getPrefix());
             } catch (UnknownHostException|IllegalArgumentException ia) {
@@ -1062,6 +1056,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         IpAddress multicastRange = new IpAddress(new CIDRIP("224.0.0.0", 3), true);
 
         for (IpAddress route : positiveIPv4Routes) {
+            if (isTooBroadRoute(route)) continue;
             try {
                 if (multicastRange.containsNet(route))
                     VpnStatus.logDebug(R.string.ignore_multicast_route, route.toString());
@@ -1073,6 +1068,7 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
         }
 
         for (IpAddress route6 : positiveIPv6Routes) {
+            if (isTooBroadRoute(route6)) continue;
             try {
                 builder.addRoute(route6.getIPv6Address(), route6.networkMask);
             } catch (IllegalArgumentException ia) {
@@ -1471,18 +1467,6 @@ public class OpenVPNService extends VpnService implements StateListener, Callbac
                 intent = getWebAuthIntent(url, nbuilder);
                 break;
             }
-            case "CR_TEXT":
-                String challenge = info.split(":", 2)[1];
-                reason = R.string.crtext_requested;
-                nbuilder.setContentTitle(getString(reason));
-                nbuilder.setContentText(challenge);
-
-                intent = new Intent();
-                intent.setComponent(new ComponentName(this, getPackageName() + ".activities.CredentialsPopup"));
-
-                intent.putExtra(EXTRA_CHALLENGE_TXT, challenge);
-
-                break;
             default:
                 VpnStatus.logError("Unknown SSO method found: " + method);
                 return;

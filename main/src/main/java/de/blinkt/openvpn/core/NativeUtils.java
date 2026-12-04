@@ -6,7 +6,6 @@
 package de.blinkt.openvpn.core;
 
 import android.os.Build;
-import de.blinkt.openvpn.BuildConfig;
 
 import java.security.InvalidKeyException;
 
@@ -25,8 +24,6 @@ public class NativeUtils {
     private static native String getJNIAPI();
 
     public static native String getOpenVPN2GitVersion();
-
-    public static native String getOpenVPN3GitVersion();
 
     private static native String getOpenSSLVersionString();
 
@@ -48,14 +45,9 @@ public class NativeUtils {
         16, 64, 256, 1024, 1500, 8 * 1024, 16 * 1024
     };
 
-    public static native double[] getOpenSSLSpeed(String algorithm, int testnum);
-
     static {
         if (!isRoboUnitTest()) {
             System.loadLibrary("ovpnutil");
-            if (!BuildConfig.FLAVOR.equals("skeleton")) {
-                System.loadLibrary("osslspeedtest");
-            }
         }
     }
 

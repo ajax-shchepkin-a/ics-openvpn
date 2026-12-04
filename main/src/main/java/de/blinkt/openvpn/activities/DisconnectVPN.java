@@ -17,9 +17,9 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.widget.Toast;
 
-import de.blinkt.openvpn.LaunchVPN;
+import de.blinkt.openvpn.VpnProfile;
+import de.blinkt.openvpn.core.VPNLaunchHelper;
 import de.blinkt.openvpn.R;
-import de.blinkt.openvpn.core.GlobalPreferences;
 import de.blinkt.openvpn.core.IOpenVPNServiceInternal;
 import de.blinkt.openvpn.core.OpenVPNService;
 import de.blinkt.openvpn.core.Preferences;
@@ -83,8 +83,7 @@ public class DisconnectVPN extends Activity implements DialogInterface.OnClickLi
         builder.setTitle(R.string.title_cancel);
         builder.setMessage(R.string.cancel_connection_query);
         builder.setNegativeButton(android.R.string.cancel, this);
-        if (!GlobalPreferences.getForceConnected())
-            builder.setPositiveButton(R.string.cancel_connection, this);
+        builder.setPositiveButton(R.string.cancel_connection, this);
         builder.setNeutralButton(R.string.reconnect, this);
         builder.setOnCancelListener(this);
 
@@ -105,11 +104,9 @@ public class DisconnectVPN extends Activity implements DialogInterface.OnClickLi
                 disconnectPending = true;
             }
         } else if (which == DialogInterface.BUTTON_NEUTRAL) {
-            Intent intent = new Intent(this, LaunchVPN.class);
-            intent.putExtra(LaunchVPN.EXTRA_KEY, VpnStatus.getLastConnectedVPNProfile());
-            intent.putExtra(OpenVPNService.EXTRA_START_REASON, "Reconnect button pressed.");
-            intent.setAction(Intent.ACTION_MAIN);
-            startActivity(intent);
+            VpnProfile profile = ProfileManager.get(this, VpnStatus.getLastConnectedVPNProfile());
+            if (profile != null)
+                VPNLaunchHelper.startOpenVpn(profile, getApplicationContext(), "Reconnect button pressed.", true);
         }
         finish();
     }

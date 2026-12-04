@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: cloud with a lock (AWS VPN Client). Only the shape counts, Android tints it white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="-1.4"
+        android:translateY="2.2">
+        <path
+            android:pathData="M9,21a6,6 0,0 1,-0.6 -12A8,8 0,0 1,23.6 7.5,6.5 6.5,0 0,1 25,21"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M13.5,15h7a1.5,1.5 0,0 1,1.5 1.5v6a1.5,1.5 0,0 1,-1.5 1.5h-7a1.5,1.5 0,0 1,-1.5 -1.5v-6a1.5,1.5 0,0 1,1.5 -1.5z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.4" />
+        <path
+            android:pathData="M14.5,15v-2.5a2.5,2.5 0,0 1,5 0V15"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.4" />
+    </group>
+</vector>

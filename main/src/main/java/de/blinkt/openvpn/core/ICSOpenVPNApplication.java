@@ -25,7 +25,6 @@ import java.util.concurrent.Executors;
 
 import de.blinkt.openvpn.BuildConfig;
 import de.blinkt.openvpn.R;
-import de.blinkt.openvpn.api.AppRestrictions;
 
 public class ICSOpenVPNApplication extends Application {
     private StatusListener mStatus;
@@ -39,6 +38,7 @@ public class ICSOpenVPNApplication extends Application {
             return;
 
         super.onCreate();
+        app.awsvpn.client.AppIntegration.install(this);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             createNotificationChannels();
@@ -46,8 +46,6 @@ public class ICSOpenVPNApplication extends Application {
         mStatus.init(getApplicationContext());
 
         createFirstLaunchSetting();
-
-        AppRestrictions.getInstance(this).checkRestrictions(this);
     }
 
     private void createFirstLaunchSetting() {

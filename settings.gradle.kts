@@ -22,7 +22,6 @@ plugins {
     id("io.github.ben-manes.versions.settings") version "0.61.0"
 }
 
+include(":aws-sso")
+include(":updates")
 include(":main")
-include(":tlsexternalcertprovider")
-include(":remoteExample")
-//include(":yubikeyplugin")

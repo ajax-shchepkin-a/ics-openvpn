@@ -387,6 +387,11 @@ public class VpnStatus {
     }
 
     public synchronized static void updateStateString(String state, String msg, int resid, ConnectionStatus level, Intent intent) {
+        // The core has already exited while the sign-in runs. Keep showing the waiting state
+        // instead of "Exiting" or "No process running".
+        if ((state.equals("NOPROCESS") || state.equals("EXITING")) && AppHooks.externalAuthActive()) {
+            return;
+        }
         // Workaround for OpenVPN doing AUTH and wait and being connected
         // Simply ignore these state
         if (mLastLevel == ConnectionStatus.LEVEL_CONNECTED &&
@@ -513,7 +518,7 @@ public class VpnStatus {
 
     public static void logMessageOpenVPN(LogLevel level, int ovpnlevel, String message) {
         /* Check for the weak md when we have a message from OpenVPN */
-        newLogItem(new LogItem(level, ovpnlevel, message));
+        newLogItem(new LogItem(level, ovpnlevel, AppHooks.filterText(message)));
     }
 
 

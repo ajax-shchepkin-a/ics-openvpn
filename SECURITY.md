@@ -1,9 +1,4 @@
-# Security Policy
+# Security
 
-## Supported Versions
-
-Only the latest version is supported from a security perspective.
-
-## Reporting a Vulnerability
-
-Vulnerabilities should be reported to security@openvpn.net.
+Security notes of the application are in `SECURITY.md` of the parent repository.
+Report problems to the maintainers of that repository.

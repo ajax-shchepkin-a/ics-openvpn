@@ -9,6 +9,7 @@ import org.gradle.kotlin.dsl.withType
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
 }
 
 // https://github.com/ben-manes/gradle-versions-plugin
